@@ -1,0 +1,41 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/miril-core",
+    "crates/miril-audio",
+    "crates/miril-asr",
+    "crates/miril-polish",
+    "crates/miril-inject",
+    "crates/miril-models",
+    "crates/miril-agent",
+    "crates/miril-tools",
+    "crates/miril-ui",
+    "crates/mirild",
+    "crates/miril-runner-transcribe",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+authors = ["Kevin Noutsawo"]
+license = "MIT"
+repository = "https://github.com/kevnoutsawo/miril"
+
+[workspace.dependencies]
+miril-core = { path = "crates/miril-core" }
+miril-audio = { path = "crates/miril-audio", default-features = false }
+miril-asr = { path = "crates/miril-asr" }
+miril-polish = { path = "crates/miril-polish" }
+miril-inject = { path = "crates/miril-inject" }
+miril-models = { path = "crates/miril-models" }
+miril-agent = { path = "crates/miril-agent" }
+miril-tools = { path = "crates/miril-tools" }
+miril-ui = { path = "crates/miril-ui" }
+
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+toml_edit = "0.20"
+tokio = { version = "1", features = ["rt", "sync"] }
+tracing = "0.1"
+tracing-subscriber = "0.3"

@@ -1,0 +1,273 @@
+# Miril model registry manifest (schema 2).
+#
+# Every entry is pinned: `download_url` names a Hugging Face commit, and
+# `sha256` / `size_bytes` are that file's LFS digest and exact size (from
+# https://huggingface.co/api/models/<repo>?blobs=true). A pull that does not
+# hash to `sha256` is discarded.
+#
+# Licences were checked against each model card (Whisper/chat 2026-11-09,
+# Parakeet 2026-12-16). Every entry declares its `runtime`:
+#   - "transcribe.cpp" : miril-runner-transcribe subprocess (Whisper .bin, Parakeet GGUF)
+#   - "whisper.cpp"    : legacy / in-process whisper-rs (desktop miril-ui only until Phase 6)
+#   - "llama.cpp"      : chat GGUF entries (pulled now; runner in Phase 4 slice 3)
+
+schema = 2
+
+# ── Transcribe (Whisper GGML .bin, transcribe.cpp runner) ───────────────────
+
+[[model]]
+id = "whisper-tiny"
+reference = "whisper:tiny"
+name = "Whisper Tiny"
+capability = "transcribe"
+runtime = "transcribe.cpp"
+size_bytes = 77691713
+min_ram_mb = 512
+min_tier = "T0"
+accuracy_tier = "low"
+speed_tier = "realtime"
+languages = ["*"]
+license = "MIT"
+license_url = "https://huggingface.co/ggerganov/whisper.cpp"
+download_url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.bin"
+sha256 = "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21"
+quantizations = ["f16"]
+
+[[model]]
+id = "whisper-base"
+reference = "whisper:base"
+name = "Whisper Base"
+capability = "transcribe"
+runtime = "transcribe.cpp"
+size_bytes = 147951465
+min_ram_mb = 512
+min_tier = "T0"
+accuracy_tier = "low"
+speed_tier = "realtime"
+languages = ["*"]
+license = "MIT"
+license_url = "https://huggingface.co/ggerganov/whisper.cpp"
+download_url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.bin"
+sha256 = "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"
+quantizations = ["f16"]
+
+[[model]]
+id = "whisper-small"
+reference = "whisper:small"
+default = true
+name = "Whisper Small"
+capability = "transcribe"
+runtime = "transcribe.cpp"
+size_bytes = 487601967
+min_ram_mb = 1024
+min_tier = "T1"
+accuracy_tier = "medium"
+speed_tier = "fast"
+languages = ["*"]
+license = "MIT"
+license_url = "https://huggingface.co/ggerganov/whisper.cpp"
+download_url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.bin"
+sha256 = "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b"
+quantizations = ["f16"]
+
+[[model]]
+id = "whisper-medium"
+reference = "whisper:medium"
+name = "Whisper Medium"
+capability = "transcribe"
+runtime = "transcribe.cpp"
+size_bytes = 1533763059
+min_ram_mb = 2048
+min_tier = "T2"
+accuracy_tier = "high"
+speed_tier = "moderate"
+languages = ["*"]
+license = "MIT"
+license_url = "https://huggingface.co/ggerganov/whisper.cpp"
+download_url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-medium.bin"
+sha256 = "6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208"
+quantizations = ["f16"]
+
+[[model]]
+id = "whisper-large-v3"
+reference = "whisper:large-v3"
+name = "Whisper Large v3"
+capability = "transcribe"
+runtime = "transcribe.cpp"
+size_bytes = 3095033483
+min_ram_mb = 4096
+min_vram_mb = 4096
+min_tier = "T3"
+accuracy_tier = "excellent"
+speed_tier = "slow"
+languages = ["*"]
+license = "MIT"
+license_url = "https://huggingface.co/ggerganov/whisper.cpp"
+download_url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3.bin"
+sha256 = "64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2"
+quantizations = ["f16"]
+
+[[model]]
+id = "whisper-turbo"
+reference = "whisper:large-v3-turbo"
+name = "Whisper Large v3 Turbo"
+capability = "transcribe"
+runtime = "transcribe.cpp"
+size_bytes = 1624555275
+min_ram_mb = 2048
+min_tier = "T2"
+accuracy_tier = "high"
+speed_tier = "fast"
+languages = ["*"]
+license = "MIT"
+license_url = "https://huggingface.co/ggerganov/whisper.cpp"
+download_url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin"
+sha256 = "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69"
+quantizations = ["f16"]
+
+# ── Transcribe (transcribe.cpp GGUF, runner subprocess) ─────────────────────
+
+[[model]]
+id = "parakeet-tdt-0.6b-v3"
+reference = "parakeet:0.6b-v3"
+default = true
+name = "Parakeet TDT 0.6B v3 (Q8_0)"
+capability = "transcribe"
+runtime = "transcribe.cpp"
+size_bytes = 739508576
+min_ram_mb = 1536
+min_tier = "T1"
+accuracy_tier = "high"
+speed_tier = "fast"
+languages = [
+    "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de",
+    "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "ru",
+    "sk", "sl", "es", "sv", "uk",
+]
+license = "CC-BY-4.0"
+license_url = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+download_url = "https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/d8d8c32cb2017c57e5307767343e97870f8a7f53/parakeet-tdt-0.6b-v3-Q8_0.gguf"
+sha256 = "5859f77944efcd8eafa23a6350731960b2b55b2203df51f319665c807d802cc7"
+quantizations = ["q8"]
+
+[[model]]
+id = "parakeet-tdt-0.6b-v3-q4"
+reference = "parakeet:0.6b-v3-q4"
+name = "Parakeet TDT 0.6B v3 (Q4_K_M)"
+capability = "transcribe"
+runtime = "transcribe.cpp"
+size_bytes = 485425504
+min_ram_mb = 1024
+min_tier = "T0"
+accuracy_tier = "high"
+speed_tier = "fast"
+languages = [
+    "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de",
+    "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "ru",
+    "sk", "sl", "es", "sv", "uk",
+]
+license = "CC-BY-4.0"
+license_url = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+download_url = "https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/d8d8c32cb2017c57e5307767343e97870f8a7f53/parakeet-tdt-0.6b-v3-Q4_K_M.gguf"
+sha256 = "b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181"
+quantizations = ["q4"]
+
+# ── Chat / polish (llama.cpp GGUF, runner planned) ──────────────────────────
+
+[[model]]
+id = "qwen2.5-0.5b-q4"
+reference = "qwen2.5:0.5b"
+name = "Qwen2.5 0.5B Instruct (Q4_K_M)"
+capability = "chat"
+runtime = "llama.cpp"
+size_bytes = 491400032
+min_ram_mb = 1024
+min_tier = "T0"
+accuracy_tier = "low"
+speed_tier = "realtime"
+languages = ["*"]
+license = "Apache-2.0"
+license_url = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/blob/main/LICENSE"
+download_url = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+sha256 = "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+quantizations = ["q4"]
+
+[[model]]
+id = "llama-3.2-1b-q4"
+reference = "llama3.2:1b"
+default = true
+name = "Llama 3.2 1B Instruct (Q4_K_M)"
+capability = "chat"
+runtime = "llama.cpp"
+size_bytes = 807694464
+min_ram_mb = 2048
+min_tier = "T1"
+accuracy_tier = "medium"
+speed_tier = "realtime"
+languages = ["en", "de", "fr", "it", "pt", "hi", "es", "th"]
+# Not OSI open source: attribution ("Built with Llama"), acceptable-use policy,
+# 700M-MAU clause. Upstream meta-llama has no GGUF repo; bartowski's quant
+# carries the same licence.
+license = "Llama 3.2 Community License"
+license_url = "https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct/blob/main/LICENSE.txt"
+download_url = "https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/067b946cf014b7c697f3654f621d577a3e3afd1c/Llama-3.2-1B-Instruct-Q4_K_M.gguf"
+sha256 = "6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83"
+quantizations = ["q4"]
+
+[[model]]
+id = "gemma-2-2b-q4"
+reference = "gemma2:2b"
+name = "Gemma 2 2B Instruct (Q4_K_M)"
+capability = "chat"
+runtime = "llama.cpp"
+size_bytes = 1708582752
+min_ram_mb = 3072
+min_tier = "T1"
+accuracy_tier = "medium"
+speed_tier = "fast"
+languages = ["en"]
+# Not open source: Gemma Terms of Use + prohibited-use policy pass through to
+# users. Upstream google/gemma-2-2b-it-GGUF is gated and ships only an F32 file.
+license = "Gemma Terms of Use"
+license_url = "https://ai.google.dev/gemma/terms"
+download_url = "https://huggingface.co/bartowski/gemma-2-2b-it-GGUF/resolve/855f67caed130e1befc571b52bd181be2e858883/gemma-2-2b-it-Q4_K_M.gguf"
+sha256 = "e0aee85060f168f0f2d8473d7ea41ce2f3230c1bc1374847505ea599288a7787"
+quantizations = ["q4"]
+
+[[model]]
+id = "llama-3.2-3b-q4"
+reference = "llama3.2:3b"
+name = "Llama 3.2 3B Instruct (Q4_K_M)"
+capability = "chat"
+runtime = "llama.cpp"
+size_bytes = 2019377696
+min_ram_mb = 4096
+min_vram_mb = 2048
+min_tier = "T2"
+accuracy_tier = "high"
+speed_tier = "fast"
+languages = ["en", "de", "fr", "it", "pt", "hi", "es", "th"]
+license = "Llama 3.2 Community License"
+license_url = "https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct/blob/main/LICENSE.txt"
+download_url = "https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/5ab33fa94d1d04e903623ae72c95d1696f09f9e8/Llama-3.2-3B-Instruct-Q4_K_M.gguf"
+sha256 = "6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff"
+quantizations = ["q4"]
+
+[[model]]
+id = "phi-3-mini-q4"
+reference = "phi3:mini"
+name = "Phi-3 Mini 4K Instruct (Q4)"
+capability = "chat"
+runtime = "llama.cpp"
+size_bytes = 2393231072
+min_ram_mb = 4096
+min_vram_mb = 2048
+min_tier = "T2"
+accuracy_tier = "high"
+speed_tier = "fast"
+languages = ["en"]
+license = "MIT"
+license_url = "https://huggingface.co/microsoft/Phi-3-mini-4k-instruct-gguf/blob/main/LICENSE"
+download_url = "https://huggingface.co/microsoft/Phi-3-mini-4k-instruct-gguf/resolve/a64113399c2f6b8ad3e11c394733a2ddadaa7f33/Phi-3-mini-4k-instruct-q4.gguf"
+sha256 = "8a83c7fb9049a9b2e92266fa7ad04933bb53aa1e85136b7b30f1b8000ff2edef"
+quantizations = ["q4"]

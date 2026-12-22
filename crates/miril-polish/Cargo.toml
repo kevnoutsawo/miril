@@ -1,0 +1,25 @@
+[package]
+name = "miril-polish"
+description = "LLM text cleanup and formatting for Miril dictation mode"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[features]
+default = []
+llama-cpp = ["dep:llama-cpp-2"]
+
+[dependencies]
+miril-core = { workspace = true }
+tracing = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = "1"
+ureq = "3"
+
+# Optional: local llama.cpp inference
+llama-cpp-2 = { version = "0.1", optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros"] }

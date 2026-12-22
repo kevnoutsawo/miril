@@ -1,0 +1,73 @@
+[general]
+language = "en"
+recording_mode = "push_to_talk"
+hotkey = "F9"
+polish_enabled = true
+passthrough_mode = false
+
+[asr]
+backend = "whisper"
+model = "whisper-small"
+device = "auto"
+
+[asr.cloud]
+provider = ""
+# API key: stored in the OS keychain (service "miril", account "asr.cloud"),
+# or set MIRIL_ASR_API_KEY. A plaintext `api_key = "..."` here is moved to
+# the keychain on next start and removed from this file.
+endpoint = ""
+
+[polish]
+backend = "llama-cpp"
+model = "phi-3-mini-Q4"
+device = "auto"
+
+[polish.ollama]
+host = "http://localhost:11434"
+model = "phi3:mini"
+
+[polish.lmstudio]
+host = "http://localhost:1234"
+model = "default"
+
+[polish.cloud]
+provider = ""
+# API key: OS keychain (account "polish.cloud") or MIRIL_POLISH_API_KEY.
+model = ""
+
+[dictionary]
+custom_words = ["Miril"]
+
+[ui]
+# "none" disables the overlay. On Wayland the compositor controls placement,
+# so positions other than "none" are best-effort requests.
+overlay_position = "bottom_center"
+overlay_opacity = 0.85
+theme = "auto"
+sound_on_start = true
+sound_on_complete = true
+
+# Text-injection timing (milliseconds). Defaults verified on GNOME Wayland.
+# Lower them on a fast compositor to shave latency; raise them if pastes
+# land in the wrong window or drop characters.
+[inject]
+focus_delay_ms = 180      # overlay hidden -> paste keystroke
+clipboard_settle_ms = 150 # clipboard set -> paste keystroke
+restore_delay_ms = 300    # paste -> previous clipboard restored
+
+[daemon]
+port = 7341
+allowed_hosts = []
+cors_origins = []
+keep_alive = "5m"
+parallel = 1
+max_upload_mb = 25
+memory_reserve_mb = 1024
+runner_threads = 0        # 0 = auto (physical core count)
+runner_backend = "auto"   # auto | cpu | vulkan
+runner_dir = ""           # empty = next to the mirild executable
+# preload = true          # omitted = true in desktop profile, false in server profile
+
+[daemon.routing]
+transcribe = "local_only"
+chat = "local_only"

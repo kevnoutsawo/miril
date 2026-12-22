@@ -1,0 +1,11 @@
+[package]
+name = "miril-agent"
+description = "[v2] Tool-calling agent orchestration for Miril"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+miril-core = { workspace = true }
+tracing = { workspace = true }

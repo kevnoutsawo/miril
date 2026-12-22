@@ -1,0 +1,21 @@
+[package]
+name = "miril-audio"
+description = "Cross-platform audio capture and preprocessing for Miril"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[features]
+default = ["capture"]
+# Microphone capture and sound cues (links the platform audio stack, e.g. ALSA).
+capture = ["dep:cpal"]
+
+[dependencies]
+miril-core = { workspace = true }
+cpal = { version = "0.15", optional = true }
+hound = "3.5"
+tracing = { workspace = true }
+
+[dev-dependencies]
+tracing-subscriber = { workspace = true }

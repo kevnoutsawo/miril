@@ -1,0 +1,751 @@
+// Miril — Main Application UI
+// Defines the floating overlay, settings panel, and visual states.
+
+import { AboutSlint, Button, ComboBox, LineEdit, TextEdit, CheckBox, TabWidget, Slider, GroupBox, VerticalBox, HorizontalBox, Palette } from "std-widgets.slint";
+
+// ─── Design tokens ──────────────────────────────────────────────────
+// Semantic colors for both windows. Dark values are the original look;
+// light values follow the system scheme via `Palette.color-scheme`.
+
+global Theme {
+    out property <bool> dark: Palette.color-scheme != ColorScheme.light;
+
+    // Surfaces
+    out property <color> surface: dark ? #0f1420 : #f8fafc;
+    out property <color> card-top: dark ? #1c1c30 : #ffffff;
+    out property <color> card-bottom: dark ? #161f38 : #eef2f7;
+    out property <color> card-border: dark ? #ffffff16 : #0000001a;
+    out property <color> shadow: dark ? #00000059 : #00000033;
+    out property <color> control: dark ? #ffffff0d : #0000000a;
+    out property <color> control-strong: dark ? #ffffff1a : #00000012;
+    out property <color> control-border: dark ? #ffffff2e : #00000029;
+
+    // Text, strongest to faintest
+    out property <color> text-strong: dark ? #f1f5f9 : #0f172a;
+    out property <color> text: dark ? #e2e8f0 : #1e293b;
+    out property <color> text-secondary: dark ? #cbd5e1 : #334155;
+    out property <color> muted: dark ? #94a3b8 : #475569;
+    out property <color> subtle: #64748b;
+
+    // Pipeline-state accents (light variants darkened for contrast on white)
+    out property <color> idle: #64748b;
+    out property <color> listening: dark ? #4ade80 : #16a34a;
+    out property <color> transcribing: dark ? #facc15 : #ca8a04;
+    out property <color> polishing: dark ? #60a5fa : #2563eb;
+    out property <color> injecting: dark ? #a78bfa : #7c3aed;
+    out property <color> done: dark ? #22c55e : #15803d;
+    out property <color> danger: dark ? #ef4444 : #dc2626;
+    out property <color> danger-border: dark ? #ef44444d : #dc26264d;
+    out property <color> danger-text: dark ? #fca5a5 : #b91c1c;
+
+    // Brand mark and focus highlight share the listening green.
+    out property <color> brand: listening;
+    out property <color> brand-soft: dark ? #4ade8014 : #16a34a14;
+}
+
+/// Pipeline state communicated from Rust.
+enum PipelineState {
+    idle,
+    listening,
+    transcribing,
+    polishing,
+    injecting,
+    done,
+    error,
+}
+
+// ─── Overlay Window ─────────────────────────────────────────────────
+// A minimal floating overlay that shows the current pipeline state.
+//
+// The window is larger than the visible card so the drop shadow has room
+// to render; the card floats inset within it.
+
+export component OverlayWindow inherits Window {
+    title: @tr("Miril");
+    no-frame: true;
+    always-on-top: true;
+    width: 330px;
+    height: 96px;
+    background: transparent;
+
+    in-out property <PipelineState> state: PipelineState.idle;
+    // Live microphone RMS (0.0–~0.3), updated from Rust while listening.
+    in-out property <float> audio-level: 0.0;
+    // Short human-readable detail for the error state, set from Rust.
+    in-out property <string> error-text: "";
+    // Card background opacity, from `[ui] overlay_opacity` in config.toml.
+    in-out property <float> card-opacity: 0.93;
+
+    property <bool> processing: state == PipelineState.transcribing
+        || state == PipelineState.polishing
+        || state == PipelineState.injecting;
+    property <bool> active: state != PipelineState.idle;
+
+    // Accent color for the current state.
+    property <color> accent: state == PipelineState.listening ? Theme.listening :
+        state == PipelineState.transcribing ? Theme.transcribing :
+        state == PipelineState.polishing ? Theme.polishing :
+        state == PipelineState.injecting ? Theme.injecting :
+        state == PipelineState.done ? Theme.done :
+        state == PipelineState.error ? Theme.danger :
+        Theme.idle;
+
+    // Visible and spoken name of the current state.
+    property <string> status: state == PipelineState.listening ? @tr("Listening") :
+        state == PipelineState.transcribing ? @tr("Transcribing…") :
+        state == PipelineState.polishing ? @tr("Polishing…") :
+        state == PipelineState.injecting ? @tr("Injecting…") :
+        state == PipelineState.done ? @tr("Done") :
+        state == PipelineState.error ? @tr("Dictation failed") :
+        @tr("Idle");
+
+    // Amplitude driving the bars: mic level while listening (kept lively even
+    // for quiet speech), a calm constant while the pipeline is working.
+    property <float> amp: state == PipelineState.listening
+        ? clamp(audio-level * 9, 0.08, 1.0)
+        : 0.45;
+    // The wave ripples fast while listening, drifts gently while processing.
+    // Radians per second (the old 33ms timer stepped 0.28 / 0.1).
+    property <float> phase-rate: state == PipelineState.listening ? 8.5 : 3.0;
+    // Animation phase (waveform ripple, breathing mic, error pulse), driven by
+    // the frame clock only while active, so an idle overlay requests no
+    // frames. Wrapped at 10·2π to keep f32 precision over long uptimes.
+    property <float> phase: root.active
+        ? mod(animation-tick() / 1s * root.phase-rate, 62.831853)
+        : 0.0;
+
+    card := Rectangle {
+        accessible-role: text;
+        accessible-label: root.status;
+        accessible-description: root.state == PipelineState.error ? root.error-text : "";
+        x: 10px;
+        y: root.active ? 12px : 20px;
+        width: 310px;
+        height: 64px;
+        opacity: root.active ? 1.0 : 0;
+        animate opacity { duration: 200ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+        animate y { duration: 220ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+
+        // Background layer: carries the configured translucency and the
+        // shadow, so foreground content stays fully opaque and readable.
+        Rectangle {
+            width: parent.width;
+            height: parent.height;
+            border-radius: 16px;
+            background: @linear-gradient(180deg, Theme.card-top, Theme.card-bottom);
+            opacity: root.card-opacity;
+            border-width: 1px;
+            // The border flushes red while an error is showing.
+            border-color: state == PipelineState.error ? Theme.danger-border : Theme.card-border;
+            animate border-color { duration: 250ms; easing: ease-out; }
+            drop-shadow-blur: 18px;
+            drop-shadow-offset-y: 5px;
+            drop-shadow-color: Theme.shadow;
+        }
+
+        HorizontalLayout {
+            padding-left: 18px;
+            padding-right: 16px;
+            spacing: 0px;
+
+            // ── Brand block: mic glyph + wordmark, anchored left so it never
+            // shifts as the live content changes. The mic doubles as the
+            // status indicator: accent-colored, breathing while listening,
+            // pulsing on error.
+            Rectangle {
+                width: 20px;
+
+                Path {
+                    accessible-role: image;
+                    accessible-label: @tr("Microphone");
+                    accessible-description: root.status;
+                    y: (parent.height - self.height) / 2;
+                    width: 20px;
+                    height: 20px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    commands: "M 12 2 a 3 3 0 0 1 3 3 v 6 a 3 3 0 0 1 -6 0 V 5 a 3 3 0 0 1 3 -3 Z M 19 11 a 7 7 0 0 1 -14 0 M 12 18 v 3 M 9 21 h 6";
+                    fill: transparent;
+                    stroke: root.accent;
+                    stroke-width: 1.8px;
+                    opacity: state == PipelineState.listening
+                        ? 0.65 + 0.35 * abs(sin(root.phase * 1rad))
+                        : state == PipelineState.error
+                        ? 0.35 + 0.65 * abs(sin(root.phase * 3rad))
+                        : 1.0;
+                    animate stroke { duration: 300ms; }
+                }
+            }
+
+            Rectangle { width: 8px; }
+
+            Text {
+                text: @tr("Miril");
+                color: Theme.text-secondary;
+                font-size: 13px;
+                font-weight: 700;
+                letter-spacing: 0.5px;
+                vertical-alignment: center;
+            }
+
+            // ── Live zone: waveform / status label / error message, centered
+            // in the space the brand block leaves over.
+            Rectangle {
+                horizontal-stretch: 1;
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    alignment: center;
+
+                    // Waveform — a row of bars centered on a midline. While
+                    // listening they follow the mic; while processing they
+                    // carry a slow traveling wave so the overlay never looks
+                    // frozen. Collapsed in the error state.
+                    Rectangle {
+                        width: state == PipelineState.error ? 0px : 84px;
+                        clip: true;
+                        opacity: state == PipelineState.error ? 0 : 1;
+                        animate width { duration: 200ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+                        animate opacity { duration: 150ms; easing: ease-out; }
+
+                        for i in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]: Rectangle {
+                            width: 3px;
+                            x: i * 6px;
+                            border-radius: 1.5px;
+                            background: root.accent;
+                            // Per-bar sin(i·2.1) variance keeps the row
+                            // organic rather than a mechanical ripple.
+                            height: 3px + 26px * root.amp
+                                * (0.35 + 0.65 * abs(sin((root.phase + i * 0.55) * 1rad)))
+                                * (0.8 + 0.2 * sin(i * 2.1rad));
+                            y: (parent.height - self.height) / 2;
+                            animate height { duration: 90ms; easing: ease-out; }
+                        }
+                    }
+
+                    // Status label — only exists in the working states, so
+                    // the listening waveform centers without a phantom
+                    // spacing slot from an empty Text.
+                    if root.processing : Text {
+                        text: root.status;
+                        color: Theme.text;
+                        font-size: 13px;
+                        vertical-alignment: center;
+                    }
+
+                    // Error title + detail, in place of the waveform.
+                    if root.state == PipelineState.error : VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+
+                        Text {
+                            text: root.status;
+                            color: Theme.danger-text;
+                            font-size: 13px;
+                            font-weight: 600;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: root.error-text == "" ? @tr("Check the logs for details") : root.error-text;
+                            color: Theme.muted;
+                            font-size: 11px;
+                            overflow: elide;
+                            horizontal-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ─── Shared settings components ─────────────────────────────────────
+
+// A stroked microphone glyph, used as the app mark. Sized by the parent.
+component MicGlyph inherits Path {
+    in property <color> stroke-color: Theme.brand;
+    accessible-role: image;
+    accessible-label: @tr("Miril logo");
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: "M 12 2 a 3 3 0 0 1 3 3 v 6 a 3 3 0 0 1 -6 0 V 5 a 3 3 0 0 1 3 -3 Z M 19 11 a 7 7 0 0 1 -14 0 M 12 18 v 3 M 9 21 h 6";
+    fill: transparent;
+    stroke: root.stroke-color;
+    stroke-width: 1.8px;
+}
+
+// A single stylized key cap (e.g. "Ctrl", "Space").
+component KeyCap inherits Rectangle {
+    in property <string> text;
+    height: 26px;
+    min-width: self.height;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    border-radius: 6px;
+    background: Theme.control-strong;
+    border-width: 1px;
+    border-color: Theme.control-border;
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: 12px;
+            font-weight: 600;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+// Click-to-record hotkey field: focus it, press a shortcut, and the keys
+// appear as caps. Emits the combo string via `captured`.
+component HotkeyField inherits Rectangle {
+    in property <[string]> keys;
+    callback captured(string);
+    property <bool> capturing: false;
+
+    accessible-role: button;
+    accessible-description: root.capturing ? @tr("Press a shortcut…") : @tr("Activate, then press a new shortcut");
+    accessible-action-default => {
+        root.capturing = true;
+        fs.focus();
+    }
+
+    height: 36px;
+    border-radius: 8px;
+    background: root.capturing ? Theme.brand-soft : Theme.control;
+    border-width: 1px;
+    border-color: root.capturing ? Theme.brand : Theme.control-border;
+    animate border-color { duration: 150ms; }
+
+    pure function key-name(t: string) -> string {
+        if (t == " ") { return "Space"; }
+        if (t == Key.Return) { return "Enter"; }
+        if (t == Key.Escape) { return "Esc"; }
+        if (t == Key.Tab) { return "Tab"; }
+        if (t == Key.Backspace) { return "Backspace"; }
+        if (t == Key.UpArrow) { return "Up"; }
+        if (t == Key.DownArrow) { return "Down"; }
+        if (t == Key.LeftArrow) { return "Left"; }
+        if (t == Key.RightArrow) { return "Right"; }
+        if (t == Key.F1) { return "F1"; }
+        if (t == Key.F2) { return "F2"; }
+        if (t == Key.F3) { return "F3"; }
+        if (t == Key.F4) { return "F4"; }
+        if (t == Key.F5) { return "F5"; }
+        if (t == Key.F6) { return "F6"; }
+        if (t == Key.F7) { return "F7"; }
+        if (t == Key.F8) { return "F8"; }
+        if (t == Key.F9) { return "F9"; }
+        if (t == Key.F10) { return "F10"; }
+        if (t == Key.F11) { return "F11"; }
+        if (t == Key.F12) { return "F12"; }
+        return t.to-uppercase();
+    }
+
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (!root.capturing) {
+                return reject;
+            }
+            // Wait for a non-modifier key to complete the combo.
+            if (event.text == Key.Control || event.text == Key.Shift
+                || event.text == Key.Alt || event.text == Key.Meta) {
+                return accept;
+            }
+            root.capturing = false;
+            root.captured(
+                (event.modifiers.meta ? "Super+" : "")
+                + (event.modifiers.control ? "Ctrl+" : "")
+                + (event.modifiers.alt ? "Alt+" : "")
+                + (event.modifiers.shift ? "Shift+" : "")
+                + root.key-name(event.text));
+            return accept;
+        }
+        changed has-focus => {
+            if (!self.has-focus) {
+                root.capturing = false;
+            }
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.capturing = true;
+            fs.focus();
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 11px;
+        alignment: start;
+
+        // Vertically center the caps / placeholder within the field.
+        VerticalLayout {
+            alignment: center;
+
+            if root.capturing: Text {
+                text: @tr("Press a shortcut…");
+                color: Theme.muted;
+                font-size: 13px;
+            }
+            if !root.capturing: HorizontalLayout {
+                spacing: 5px;
+                for k in root.keys: KeyCap {
+                    text: k;
+                }
+            }
+        }
+    }
+}
+
+// A labeled row: a right-aligned caption and its control, natural height.
+component Field inherits HorizontalLayout {
+    in property <string> label;
+    spacing: 12px;
+    Text {
+        text: root.label;
+        color: Theme.text-secondary;
+        font-size: 13px;
+        vertical-alignment: center;
+        horizontal-alignment: right;
+        width: 116px;
+    }
+    @children
+}
+
+// ─── Settings Window ────────────────────────────────────────────────
+// The full settings panel for configuring Miril.
+
+export component SettingsWindow inherits Window {
+    title: @tr("🎙 Miril Settings");
+    preferred-width: 560px;
+    preferred-height: 480px;
+    min-width: 520px;
+    min-height: 470px;
+    background: Theme.surface;
+
+    // --- Properties ---
+    in-out property <int> language-index: 0;
+    in-out property <[string]> languages: ["English"];
+    in-out property <[string]> hotkey-keys: ["F9"];
+    in-out property <int> current-recording-mode: 0;
+    in-out property <bool> polish-enabled: true;
+    in-out property <string> asr-backend: "whisper";
+    in-out property <[string]> asr-models: [];
+    in-out property <int> asr-model-index: 0;
+    in-out property <string> polish-backend: "llama-cpp";
+    in-out property <[string]> polish-models: [];
+    in-out property <int> polish-model-index: 0;
+    in-out property <string> custom-words: "";
+    in-out property <float> overlay-opacity: 0.85;
+    in-out property <bool> sound-on-start: true;
+    in-out property <bool> sound-on-complete: true;
+    // Cloud API keys: the typed value is only a new key to store (empty =
+    // unchanged); the stored key itself never reaches the UI.
+    in-out property <string> asr-api-key: "";
+    in-out property <bool> asr-key-saved: false;
+    in-out property <bool> asr-key-clear: false;
+    in-out property <string> polish-api-key: "";
+    in-out property <bool> polish-key-saved: false;
+    in-out property <bool> polish-key-clear: false;
+    // Crate version, set from Rust (`CARGO_PKG_VERSION`).
+    in property <string> version;
+
+    // Status line above the buttons ("Changes apply…", "Saved", errors).
+    in-out property <string> status-text: @tr("Changes apply on the next launch of Miril.");
+
+    // --- Callbacks ---
+    callback save-settings();
+    callback close-settings();
+    callback hotkey-captured(string);
+    callback asr-backend-changed(string);
+    callback polish-backend-changed(string);
+    callback preview-start-sound();
+    callback preview-complete-sound();
+
+    VerticalLayout {
+        padding: 18px;
+        spacing: 14px;
+
+        HorizontalLayout {
+            spacing: 10px;
+            MicGlyph {
+                width: 22px;
+                height: 22px;
+            }
+            Text {
+                text: @tr("Miril Settings");
+                font-size: 19px;
+                font-weight: 700;
+                color: Theme.text-strong;
+                vertical-alignment: center;
+            }
+        }
+
+        TabWidget {
+            Tab {
+                title: @tr("General");
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 13px;
+                    alignment: start;
+
+                    Field {
+                        label: @tr("Language:");
+                        ComboBox {
+                            accessible-label: @tr("Language");
+                            model: root.languages;
+                            current-index <=> root.language-index;
+                        }
+                    }
+                    Field {
+                        label: @tr("Hotkey:");
+                        HotkeyField {
+                            accessible-label: @tr("Hotkey");
+                            keys: root.hotkey-keys;
+                            captured(combo) => {
+                                root.hotkey-captured(combo);
+                            }
+                        }
+                    }
+                    Field {
+                        label: @tr("Recording mode:");
+                        ComboBox {
+                            accessible-label: @tr("Recording mode");
+                            model: [@tr("Push to Talk"), @tr("Toggle"), @tr("VAD Auto")];
+                            current-index <=> root.current-recording-mode;
+                        }
+                    }
+                    Field {
+                        label: @tr("Overlay opacity:");
+                        Slider {
+                            accessible-label: @tr("Overlay opacity");
+                            minimum: 0.3;
+                            maximum: 1.0;
+                            value <=> root.overlay-opacity;
+                        }
+                        Text {
+                            text: @tr("{}%", round(root.overlay-opacity * 100));
+                            color: Theme.text-secondary;
+                            vertical-alignment: center;
+                            width: 42px;
+                        }
+                    }
+                    CheckBox { text: @tr("Enable LLM polish"); checked <=> root.polish-enabled; }
+                    CheckBox {
+                        text: @tr("Sound on start");
+                        checked <=> root.sound-on-start;
+                        toggled => {
+                            if (self.checked) { root.preview-start-sound(); }
+                        }
+                    }
+                    CheckBox {
+                        text: @tr("Sound on complete");
+                        checked <=> root.sound-on-complete;
+                        toggled => {
+                            if (self.checked) { root.preview-complete-sound(); }
+                        }
+                    }
+                }
+            }
+
+            Tab {
+                title: @tr("ASR");
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 13px;
+                    alignment: start;
+
+                    Field {
+                        label: @tr("Backend:");
+                        ComboBox {
+                            accessible-label: @tr("Speech recognition backend");
+                            model: ["whisper", "cloud"];
+                            current-value <=> root.asr-backend;
+                            selected(v) => {
+                                root.asr-backend-changed(v);
+                            }
+                        }
+                    }
+                    Field {
+                        label: @tr("Model:");
+                        ComboBox {
+                            accessible-label: @tr("Speech recognition model");
+                            model: root.asr-models;
+                            current-index <=> root.asr-model-index;
+                        }
+                    }
+                    Field {
+                        label: @tr("Cloud API key:");
+                        LineEdit {
+                            accessible-label: @tr("Speech recognition cloud API key");
+                            input-type: password;
+                            placeholder-text: root.asr-key-saved ? @tr("•••• saved in keychain") : @tr("Not set");
+                            text <=> root.asr-api-key;
+                        }
+                        if root.asr-key-saved: Button {
+                            text: @tr("Clear");
+                            accessible-label: @tr("Clear speech recognition cloud API key");
+                            clicked => {
+                                root.asr-key-clear = true;
+                                root.asr-key-saved = false;
+                                root.asr-api-key = "";
+                            }
+                        }
+                    }
+                    Text {
+                        text: @tr("Models are matched to your hardware; heavier ones are marked.");
+                        color: Theme.subtle;
+                        font-size: 11px;
+                    }
+                }
+            }
+
+            Tab {
+                title: @tr("Polish");
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 13px;
+                    alignment: start;
+
+                    Field {
+                        label: @tr("Backend:");
+                        ComboBox {
+                            accessible-label: @tr("Polish backend");
+                            model: ["llama-cpp", "ollama", "lmstudio", "cloud", "none"];
+                            current-value <=> root.polish-backend;
+                            selected(v) => {
+                                root.polish-backend-changed(v);
+                            }
+                        }
+                    }
+                    Field {
+                        label: @tr("Model:");
+                        ComboBox {
+                            accessible-label: @tr("Polish model");
+                            model: root.polish-models;
+                            current-index <=> root.polish-model-index;
+                        }
+                    }
+                    Field {
+                        label: @tr("Cloud API key:");
+                        LineEdit {
+                            accessible-label: @tr("Polish cloud API key");
+                            input-type: password;
+                            placeholder-text: root.polish-key-saved ? @tr("•••• saved in keychain") : @tr("Not set");
+                            text <=> root.polish-api-key;
+                        }
+                        if root.polish-key-saved: Button {
+                            text: @tr("Clear");
+                            accessible-label: @tr("Clear polish cloud API key");
+                            clicked => {
+                                root.polish-key-clear = true;
+                                root.polish-key-saved = false;
+                                root.polish-api-key = "";
+                            }
+                        }
+                    }
+                    Text {
+                        text: @tr("Server backends (Ollama, LM Studio) list the model from your config.");
+                        color: Theme.subtle;
+                        font-size: 11px;
+                    }
+                }
+            }
+
+            Tab {
+                title: @tr("Dictionary");
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 8px;
+
+                    Text {
+                        text: @tr("Custom words");
+                        color: Theme.text-strong;
+                        font-size: 14px;
+                        font-weight: 600;
+                    }
+                    Text {
+                        text: @tr("One per line or comma-separated. Hints the polish model to keep these spellings.");
+                        color: Theme.muted;
+                        font-size: 12px;
+                    }
+                    TextEdit {
+                        accessible-label: @tr("Custom words");
+                        vertical-stretch: 1;
+                        wrap: word-wrap;
+                        text <=> root.custom-words;
+                    }
+                }
+            }
+
+            Tab {
+                title: @tr("About");
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 10px;
+                    alignment: center;
+
+                    HorizontalLayout {
+                        alignment: center;
+                        MicGlyph {
+                            width: 44px;
+                            height: 44px;
+                        }
+                    }
+                    Text {
+                        text: @tr("Miril");
+                        font-size: 24px;
+                        font-weight: 700;
+                        color: Theme.text-strong;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: @tr("Cross-platform, model-agnostic,\noffline-first AI voice dictation");
+                        font-size: 13px;
+                        horizontal-alignment: center;
+                        color: Theme.muted;
+                    }
+                    Text {
+                        text: @tr("Version {}", root.version);
+                        font-size: 12px;
+                        horizontal-alignment: center;
+                        color: Theme.subtle;
+                    }
+                    // Attribution required by the Slint Royalty-free license.
+                    AboutSlint {
+                        preferred-height: self.min-height;
+                    }
+                }
+            }
+        }
+
+        // Status + bottom buttons
+        HorizontalLayout {
+            spacing: 10px;
+
+            Text {
+                text: root.status-text;
+                font-size: 12px;
+                color: Theme.muted;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            Button {
+                text: @tr("Close");
+                clicked => { root.close-settings(); }
+            }
+            Button {
+                text: @tr("Save");
+                primary: true;
+                clicked => { root.save-settings(); }
+            }
+        }
+    }
+}

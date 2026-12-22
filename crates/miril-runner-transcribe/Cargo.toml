@@ -1,0 +1,23 @@
+[package]
+name = "miril-runner-transcribe"
+description = "Subprocess transcription runner powered by transcribe.cpp"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[features]
+default = []
+vulkan = ["transcribe-cpp/vulkan"]
+
+[dependencies]
+miril-core = { workspace = true }
+transcribe-cpp = { version = "=0.6.0", default-features = false }
+clap = { version = "4", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+serde = { workspace = true }

@@ -1,0 +1,33 @@
+[package]
+name = "mirild"
+description = "Miril engine daemon: OpenAI/Ollama-compatible local voice API and model manager"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+miril-core = { workspace = true }
+miril-models = { workspace = true }
+miril-asr = { workspace = true }
+miril-polish = { workspace = true }
+# WAV decoding only: no microphone / ALSA linkage in the daemon.
+# A whole-workspace build unifies features, so miril-ui's `capture` still
+# compiles cpal/alsa-sys there (needs ALSA headers), but `--as-needed`
+# drops them from this binary (ldd: no libasound). Server images build
+# `cargo build --release -p mirild`, which never compiles cpal at all.
+miril-audio = { workspace = true }
+
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "multipart", "tokio"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt-multi-thread", "signal", "time"] }
+futures-util = { version = "0.3", default-features = false }
+serde = { workspace = true }
+serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
+ureq = { version = "3", features = ["json"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+hound = "3.5"

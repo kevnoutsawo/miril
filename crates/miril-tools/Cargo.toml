@@ -1,0 +1,11 @@
+[package]
+name = "miril-tools"
+description = "[v2] Tool registry and built-in tools for Miril"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+miril-core = { workspace = true }
+tracing = { workspace = true }

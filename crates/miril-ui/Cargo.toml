@@ -1,0 +1,38 @@
+[package]
+name = "miril-ui"
+description = "Slint GUI shell (waveform overlay, tray, settings) for Miril"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "miril"
+path = "src/main.rs"
+
+[dependencies]
+miril-core = { workspace = true }
+miril-audio = { workspace = true, features = ["capture"] }
+miril-asr = { workspace = true, features = ["whisper"] }
+miril-polish = { workspace = true }
+miril-inject = { workspace = true }
+miril-models = { workspace = true }
+
+# unstable-winit-030: window-attributes hook + event-loop builder (src/overlay.rs).
+slint = { version = "1.18", features = ["unstable-winit-030"] }
+tray-icon = "0.19"
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
+clap = { version = "4", features = ["derive"] }
+dialoguer = "0.11"
+indicatif = "0.17"
+console = "0.15"
+ureq = "3"
+serde_json = "1.0.150"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Already built for Slint's GL renderer (glutin); used only for the EGL probe.
+libloading = "0.8"
+
+[build-dependencies]
+slint-build = "1.18"

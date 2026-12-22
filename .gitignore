@@ -1,0 +1,9 @@
+/target
+/models/*.bin
+/models/*.gguf
+/models/*.onnx
+*.swp
+*.swo
+.DS_Store
+.env
+.claude/worktrees/
